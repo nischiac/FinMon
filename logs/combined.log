@@ -122,3 +122,8 @@
 {"level":"info","message":"Transaction classifier trained with 548 examples","service":"finmon-backend","timestamp":"2025-12-09 09:59:45"}
 {"level":"info","message":"ML model training completed successfully","service":"finmon-backend","timestamp":"2025-12-09 09:59:45"}
 {"level":"info","message":"ML service initialized successfully","service":"finmon-backend","timestamp":"2025-12-09 09:59:45"}
+{"level":"info","message":"Server running in development mode on port 5000","service":"finmon-backend","timestamp":"2025-12-09 12:13:45"}
+{"level":"info","message":"Training ML model with 553 labeled transactions...","service":"finmon-backend","timestamp":"2025-12-09 12:13:45"}
+{"level":"info","message":"Transaction classifier trained with 553 examples","service":"finmon-backend","timestamp":"2025-12-09 12:13:45"}
+{"level":"info","message":"ML model training completed successfully","service":"finmon-backend","timestamp":"2025-12-09 12:13:45"}
+{"level":"info","message":"ML service initialized successfully","service":"finmon-backend","timestamp":"2025-12-09 12:13:45"}
