@@ -112,3 +112,13 @@
 {"level":"info","message":"ML model training completed successfully","service":"finmon-backend","timestamp":"2025-12-08 01:47:24"}
 {"level":"info","message":"ML service initialized successfully","service":"finmon-backend","timestamp":"2025-12-08 01:47:24"}
 {"address":"::","code":"EADDRINUSE","errno":-4091,"level":"error","message":"Uncaught Exception: listen EADDRINUSE: address already in use :::5000","port":5000,"service":"finmon-backend","stack":"Error: listen EADDRINUSE: address already in use :::5000\n    at Server.setupListenHandle [as _listen2] (node:net:1939:16)\n    at listenInCluster (node:net:1996:12)\n    at Server.listen (node:net:2101:7)\n    at Function.listen (C:\\Users\\NISCHITHA A C\\Downloads\\finmon final\\finmon\\finmon-backend\\node_modules\\express\\lib\\application.js:635:24)\n    at Object.<anonymous> (C:\\Users\\NISCHITHA A C\\Downloads\\finmon final\\finmon\\finmon-backend\\backend\\server.js:79:20)\n    at Module._compile (node:internal/modules/cjs/loader:1730:14)\n    at Object..js (node:internal/modules/cjs/loader:1895:10)\n    at Module.load (node:internal/modules/cjs/loader:1465:32)\n    at Function._load (node:internal/modules/cjs/loader:1282:12)\n    at TracingChannel.traceSync (node:diagnostics_channel:322:14)","syscall":"listen","timestamp":"2025-12-08 01:48:21"}
+{"level":"info","message":"Server running in development mode on port 5000","service":"finmon-backend","timestamp":"2025-12-08 21:53:30"}
+{"level":"info","message":"Training ML model with 395 labeled transactions...","service":"finmon-backend","timestamp":"2025-12-08 21:53:30"}
+{"level":"info","message":"Transaction classifier trained with 395 examples","service":"finmon-backend","timestamp":"2025-12-08 21:53:30"}
+{"level":"info","message":"ML model training completed successfully","service":"finmon-backend","timestamp":"2025-12-08 21:53:30"}
+{"level":"info","message":"ML service initialized successfully","service":"finmon-backend","timestamp":"2025-12-08 21:53:30"}
+{"level":"info","message":"Server running in development mode on port 5000","service":"finmon-backend","timestamp":"2025-12-09 09:59:45"}
+{"level":"info","message":"Training ML model with 548 labeled transactions...","service":"finmon-backend","timestamp":"2025-12-09 09:59:45"}
+{"level":"info","message":"Transaction classifier trained with 548 examples","service":"finmon-backend","timestamp":"2025-12-09 09:59:45"}
+{"level":"info","message":"ML model training completed successfully","service":"finmon-backend","timestamp":"2025-12-09 09:59:45"}
+{"level":"info","message":"ML service initialized successfully","service":"finmon-backend","timestamp":"2025-12-09 09:59:45"}

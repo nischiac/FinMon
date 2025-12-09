@@ -1,222 +1,389 @@
-import React, { useMemo } from 'react';
+// src/components/ChartsSection.js
+import React, { useMemo, useState } from 'react';
+import {
+  Card,
+  CardContent,
+  Typography,
+  Grid,
+  Box,
+  Select,
+  MenuItem,
+  FormControl,
+  Chip,
+} from '@mui/material';
+import {
+  PieChart,
+  Pie,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Legend,
+} from 'recharts';
 
-const ChartsSection = ({ summary, transactions = [] }) => {
-  const getCategoryColor = (category) => {
-    const colors = {
-      food: '#3b82f6',      // blue
-      travel: '#f97316',    // orange
-      medical: '#ef4444',   // red
-      shopping: '#22c55e',  // green
-      bills: '#a855f7',     // purple
-      groceries: '#4ecdc4',
-      entertainment: '#feca57',
-      utilities: '#ff9ff3',
-      healthcare: '#54a0ff',
-      gas: '#5f27cd',
-      financial: '#00d2d3',
-      other: '#c8d6e5'
-    };
-    return colors[category] || colors.other;
-  };
+const COLORS = ['#22C55E', '#0EA5E9', '#6366F1', '#F97316', '#EC4899', '#10B981'];
 
-  const getCategoryEntries = () => {
-    if (!summary?.categoryBreakdown) return [];
-    return Object.entries(summary.categoryBreakdown)
-      .sort(([,a], [,b]) => b - a)
-      .slice(0, 5);
-  };
+const formatCurrency = (amount) =>
+  `₹${Math.round(amount).toLocaleString('en-IN')}`;
 
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD'
-    }).format(Math.abs(amount));
-  };
+const formatYAxis = (value) => {
+  if (value >= 100000) return `₹${(value / 100000).toFixed(1)}L`;
+  if (value >= 1000) return `₹${(value / 1000).toFixed(1)}K`;
+  return `₹${Math.round(value)}`;
+};
 
-  const getPercentage = (amount, total) => {
-    if (total === 0) return 0;
-    return Math.round((amount / total) * 100);
-  };
+const getStartDateForRange = (rangeKey) => {
+  const now = new Date();
+  const d = new Date(now);
+  switch (rangeKey) {
+    case '1m':
+      d.setMonth(d.getMonth() - 1);
+      break;
+    case '3m':
+      d.setMonth(d.getMonth() - 3);
+      break;
+    case '6m':
+      d.setMonth(d.getMonth() - 6);
+      break;
+    case '12m':
+      d.setFullYear(d.getFullYear() - 1);
+      break;
+    default:
+      d.setMonth(d.getMonth() - 6);
+  }
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
 
-  const totalSpending = summary?.totalSpent || 0;
-  const categoryEntries = getCategoryEntries();
+const monthShortNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-  // Build spending trend for last 6 months from transactions (sum of expenses per month)
-  const spendingTrendData = useMemo(() => {
-    const now = new Date();
-    const months = [];
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      months.push({ key: `${d.getFullYear()}-${d.getMonth() + 1}`, label: d.toLocaleString('en-US', { month: 'short' }), amount: 0 });
+const ChartsSection = ({ summary, transactions }) => {
+  const [range, setRange] = useState('6m'); // '1m' | '3m' | '6m' | '12m'
+
+  const { categoryData, trendData, totalInRange } = useMemo(() => {
+    if (!Array.isArray(transactions)) {
+      return {
+        categoryData: [],
+        trendData: [],
+        totalInRange: 0,
+      };
     }
-    const map = new Map(months.map(m => [m.key, m]));
-    transactions.forEach(t => {
-      if (!t?.date || typeof t?.amount !== 'number') return;
-      const d = new Date(t.date);
-      const key = `${d.getFullYear()}-${d.getMonth() + 1}`;
-      if (map.has(key) && t.amount < 0) {
-        map.get(key).amount += Math.abs(t.amount);
-      }
+
+    const startDate = getStartDateForRange(range);
+
+    const expenses = transactions
+      .filter((tx) => {
+        const isDebit = (tx.type || '').toLowerCase() === 'debit';
+        const date = tx.date ? new Date(tx.date) : null;
+        return isDebit && date && date >= startDate;
+      })
+      .map((tx) => ({
+        ...tx,
+        date: new Date(tx.date),
+        amount: Number(tx.amount) || 0,
+        category: tx.category || 'Other',
+      }));
+
+    // ---- Category totals ----
+    const catTotals = {};
+    let total = 0;
+    expenses.forEach((tx) => {
+      const cat = tx.category || 'Other';
+      const amt = Math.abs(tx.amount);
+      catTotals[cat] = (catTotals[cat] || 0) + amt;
+      total += amt;
     });
-    return months;
-  }, [transactions]);
+
+    const catArray = Object.entries(catTotals)
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value);
+
+    const top = catArray.slice(0, 5);
+    const othersTotal = catArray.slice(5).reduce((sum, c) => sum + c.value, 0);
+    if (othersTotal > 0) {
+      top.push({ name: 'Others', value: othersTotal });
+    }
+
+    // ---- Monthly trend ----
+    const trendMap = {};
+    expenses.forEach((tx) => {
+      const y = tx.date.getFullYear();
+      const m = tx.date.getMonth();
+      const key = `${y}-${m}`;
+      trendMap[key] = (trendMap[key] || 0) + Math.abs(tx.amount);
+    });
+
+    const trendArray = Object.entries(trendMap)
+      .map(([key, amount]) => {
+        const [y, m] = key.split('-').map(Number);
+        return {
+          key,
+          label: `${monthShortNames[m]} ${String(y).slice(-2)}`,
+          amount,
+        };
+      })
+      .sort((a, b) => (a.key > b.key ? 1 : -1));
+
+    return {
+      categoryData: top,
+      trendData: trendArray,
+      totalInRange: total,
+    };
+  }, [transactions, range]);
+
+  const handleRangeChange = (event) => {
+    setRange(event.target.value);
+  };
+
+  const rangeLabel = {
+    '1m': 'This month',
+    '3m': 'Last 3 months',
+    '6m': 'Last 6 months',
+    '12m': 'Last 12 months',
+  }[range];
 
   return (
-    <div className="charts-section">
-      {/* Expense Categories Pie Chart */}
-      <div className="chart-card">
-        <div className="chart-header">
-          <div className="chart-title">Expense Categories</div>
-          <select className="chart-filter">
-            <option>This Month</option>
-            <option>Last Month</option>
-          </select>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
-          {/* Simple Pie Chart Representation */}
-          <div style={{ position: 'relative', width: '120px', height: '120px' }}>
-            <div
-              style={{
-                width: '120px',
-                height: '120px',
-                borderRadius: '50%',
-                background: `conic-gradient(
-                  ${categoryEntries.map((entry, index) => {
-                    const [category, amount] = entry;
-                    const percentage = getPercentage(amount, totalSpending);
-                    const color = getCategoryColor(category);
-                    return `${color} ${index === 0 ? 0 : categoryEntries.slice(0, index).reduce((sum, [,amt]) => sum + getPercentage(amt, totalSpending), 0)}% ${categoryEntries.slice(0, index + 1).reduce((sum, [,amt]) => sum + getPercentage(amt, totalSpending), 0)}%`;
-                  }).join(', ')}
-                )`
-              }}
-            />
-            <div
-              style={{
-                position: 'absolute',
-                top: '50%',
-                left: '50%',
-                transform: 'translate(-50%, -50%)',
-                background: 'white',
-                width: '60px',
-                height: '60px',
-                borderRadius: '50%',
+    <Grid container spacing={3}>
+      {/* EXPENSE CATEGORIES */}
+      <Grid item xs={12} md={6}>
+        <Card
+          elevation={2}
+          sx={{
+            borderRadius: 3,
+            height: '100%',
+          }}
+        >
+          <CardContent
+            sx={{
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              pb: 2,
+            }}
+          >
+            <Box
+              sx={{
                 display: 'flex',
+                justifyContent: 'space-between',
                 alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '12px',
-                fontWeight: '600',
-                color: '#1a202c'
+                mb: 1.5,
               }}
             >
-              Total
-            </div>
-          </div>
-          
-          {/* Legend */}
-          <div style={{ flex: 1 }}>
-            {categoryEntries.map(([category, amount]) => (
-              <div key={category} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <div
-                    style={{
-                      width: '12px',
-                      height: '12px',
-                      borderRadius: '50%',
-                      backgroundColor: getCategoryColor(category)
-                    }}
-                  />
-                  <span style={{ fontSize: '14px', textTransform: 'capitalize', color: '#64748b' }}>
-                    {category}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '12px', color: '#64748b' }}>
-                    {getPercentage(amount, totalSpending)}%
-                  </span>
-                  <span style={{ fontSize: '14px', fontWeight: '600', color: '#1a202c' }}>
-                    {formatCurrency(amount)}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+              <Box>
+                <Typography variant="h6" fontWeight={600}>
+                  Expense Categories
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Where your money is going in {rangeLabel.toLowerCase()}.
+                </Typography>
+              </Box>
 
-      {/* Spending Trend Line Chart */}
-      <div className="chart-card">
-        <div className="chart-header">
-          <div className="chart-title">Spending Trend</div>
-          <select className="chart-filter">
-            <option>Last 6 months</option>
-            <option>Last year</option>
-          </select>
-        </div>
-        <div style={{ height: '200px', position: 'relative', padding: '20px 0' }}>
-          <svg width="100%" height="100%" viewBox="0 0 400 160">
-            {/* Grid lines */}
-            {[0, 1, 2, 3, 4].map(i => (
-              <line
-                key={i}
-                x1="40"
-                y1={40 + i * 25}
-                x2="360"
-                y2={40 + i * 25}
-                stroke="#f1f5f9"
-                strokeWidth="1"
-              />
-            ))}
-            
-            {/* Line chart */}
-            <polyline
-              fill="none"
-              stroke="#3b82f6"
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              points={spendingTrendData.map((item, index) => {
-                const x = 60 + (index * 50);
-                const maxAmount = Math.max(1, ...spendingTrendData.map(i => i.amount));
-                const y = 140 - ((item.amount / maxAmount)) * 80;
-                return `${x},${y}`;
-              }).join(' ')}
-            />
-            
-            {/* Data points */}
-            {spendingTrendData.map((item, index) => {
-              const x = 60 + (index * 50);
-              const maxAmount = Math.max(1, ...spendingTrendData.map(i => i.amount));
-              const y = 140 - ((item.amount / maxAmount)) * 80;
-              return (
-                <circle
-                  key={index}
-                  cx={x}
-                  cy={y}
-                  r="4"
-                  fill="#3b82f6"
-                  stroke="white"
-                  strokeWidth="2"
-                />
-              );
-            })}
-            
-            {/* X-axis labels */}
-            {spendingTrendData.map((item, index) => (
-              <text
-                key={index}
-                x={60 + (index * 50)}
-                y="155"
-                textAnchor="middle"
-                fontSize="12"
-                fill="#64748b"
+              <FormControl size="small" sx={{ minWidth: 130 }}>
+                <Select
+                  value={range}
+                  onChange={handleRangeChange}
+                  sx={{ fontSize: 13 }}
+                >
+                  <MenuItem value="1m">This month</MenuItem>
+                  <MenuItem value="3m">Last 3 months</MenuItem>
+                  <MenuItem value="6m">Last 6 months</MenuItem>
+                  <MenuItem value="12m">Last 12 months</MenuItem>
+                </Select>
+              </FormControl>
+            </Box>
+
+            <Box
+              sx={{
+                display: 'flex',
+                flexDirection: { xs: 'column', md: 'row' },
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexGrow: 1,
+                gap: 2,
+                mt: 1,
+              }}
+            >
+              {/* Donut */}
+              <Box sx={{ width: { xs: '100%', md: '50%' }, height: 260 }}>
+                <ResponsiveContainer>
+                  <PieChart>
+                    <Pie
+                      data={categoryData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={90}
+                      paddingAngle={2}
+                      isAnimationActive={false}
+                    >
+                      {categoryData.map((entry, index) => (
+                        <Cell key={index} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(v) => formatCurrency(v)} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </Box>
+
+              {/* Legend */}
+              <Box
+                sx={{
+                  width: { xs: '100%', md: '48%' },
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 0.8,
+                }}
               >
-                {item.label}
-              </text>
-            ))}
-          </svg>
-        </div>
-      </div>
-    </div>
+                {categoryData.length === 0 && (
+                  <Typography variant="body2" color="text.secondary">
+                    No expenses found for the selected period.
+                  </Typography>
+                )}
+
+                {categoryData.map((cat, index) => {
+                  const percent =
+                    totalInRange > 0
+                      ? Math.round((cat.value / totalInRange) * 100)
+                      : 0;
+                  return (
+                    <Box
+                      key={cat.name}
+                      sx={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: 13,
+                        py: 0.4,
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 1,
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            width: 10,
+                            height: 10,
+                            borderRadius: '50%',
+                            backgroundColor:
+                              COLORS[index % COLORS.length],
+                          }}
+                        />
+                        <Typography variant="body2">
+                          {cat.name}
+                        </Typography>
+                      </Box>
+                      <Box sx={{ textAlign: 'right' }}>
+                        <Typography
+                          variant="body2"
+                          sx={{ fontWeight: 500 }}
+                        >
+                          {percent}% &nbsp; {formatCurrency(cat.value)}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  );
+                })}
+              </Box>
+            </Box>
+          </CardContent>
+        </Card>
+      </Grid>
+
+      {/* SPENDING TREND */}
+      <Grid item xs={12} md={6}>
+        <Card
+          elevation={2}
+          sx={{
+            borderRadius: 3,
+            height: '100%',
+          }}
+        >
+          <CardContent
+            sx={{
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              pb: 2,
+            }}
+          >
+            <Box
+              sx={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                mb: 1.5,
+              }}
+            >
+              <Box>
+                <Typography variant="h6" fontWeight={600}>
+                  Spending Trend
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  How your spending changed over time.
+                </Typography>
+              </Box>
+
+              <Chip
+                label={rangeLabel}
+                size="small"
+                variant="outlined"
+                color="primary"
+                sx={{ fontSize: 12 }}
+              />
+            </Box>
+
+            <Box sx={{ width: '100%', height: 260 }}>
+              {trendData.length === 0 ? (
+                <Box
+                  sx={{
+                    height: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Typography variant="body2" color="text.secondary">
+                    Not enough data to show a trend yet.
+                  </Typography>
+                </Box>
+              ) : (
+                <ResponsiveContainer>
+                  <LineChart
+                    data={trendData}
+                    margin={{ top: 10, right: 20, left: -5, bottom: 10 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="label" />
+                    <YAxis tickFormatter={formatYAxis} />
+                    <Tooltip formatter={(v) => formatCurrency(v)} />
+                    <Legend />
+                    <Line
+                      type="monotone"
+                      dataKey="amount"
+                      name="Amount spent"
+                      stroke="#4F46E5"
+                      strokeWidth={2.3}
+                      dot={{ r: 3 }}
+                      activeDot={{ r: 5 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              )}
+            </Box>
+          </CardContent>
+        </Card>
+      </Grid>
+    </Grid>
   );
 };
 
